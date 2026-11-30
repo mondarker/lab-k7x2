@@ -70,6 +70,30 @@
   .toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 10px 18px; border-radius: 10px; font-size: 14px; opacity: 0; pointer-events: none; transition: opacity .3s; z-index: 20; }
   .toast.show { opacity: 1; }
   @media (max-width: 520px) { .item-head { flex-wrap: wrap; } .item-head .actions { width: 100%; display: flex; gap: 8px; } .item-head .actions .btn { flex: 1; } }
+  /* print */
+  .pm { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: none; align-items: center; justify-content: center; z-index: 30; padding: 16px; }
+  .pm.show { display: flex; }
+  .pm-box { background: #fff; border-radius: 14px; padding: 20px; width: 100%; max-width: 360px; display: grid; gap: 12px; }
+  .pm-box h3 { margin: 0; font-size: 18px; }
+  .pm-box label { display: flex; gap: 8px; align-items: center; font-size: 15px; }
+  .pm-box .row { display: flex; gap: 8px; justify-content: flex-end; }
+  #printArea { display: none; }
+  @media print {
+    @page { size: A4 portrait; margin: 10mm; }
+    html, body { background: #fff; margin: 0; }
+    body > *:not(#printArea) { display: none !important; }
+    #printArea { display: block; color: #000; }
+    .pr-page { height: 276mm; display: grid; grid-template-rows: auto 1fr; gap: 3mm; break-after: page; overflow: hidden; }
+    .pr-page:last-child { break-after: auto; }
+    .pr-head { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 1.5pt solid #0b7a4b; padding-bottom: 1.5mm; font-size: 9pt; color: #444; }
+    .pr-head b { font-size: 12pt; color: #0b7a4b; }
+    .pr-grid { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: repeat(3, minmax(0, 1fr)); gap: 4mm; min-height: 0; }
+    .pr-cell { border: 0.6pt solid #bbb; border-radius: 2mm; padding: 2mm; display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 1.5mm; min-height: 0; }
+    .pr-cell img { width: 100%; height: 100%; object-fit: contain; background: #f3f3f3; border-radius: 1mm; min-height: 0; }
+    .pr-label { line-height: 1.25; }
+    .pr-label b { display: block; font-size: 11.5pt; }
+    .pr-label small { display: block; font-size: 8pt; color: #555; }
+  }
 </style>
 </head>
 <body>
@@ -89,6 +113,7 @@
     <button class="chip on" data-f="all">ทั้งหมด</button>
     <button class="chip" data-f="todo">ยังไม่มีรูป</button>
     <button class="chip" data-f="done">มีรูปแล้ว</button>
+    <button class="chip" id="printBtn" type="button">🖨️ พิมพ์ / PDF</button>
   </div>
   <div id="list"><div class="loading">กำลังโหลด…</div></div>
 </main>
@@ -107,6 +132,16 @@
   </div>
 </div>
 <div class="toast" id="toast"></div>
+<div class="pm" id="pm">
+  <form class="pm-box" id="pmForm">
+    <h3>พิมพ์ / บันทึกเป็น PDF</h3>
+    <label><input type="radio" name="scope" value="lab" checked> เฉพาะแลบที่เปิดอยู่</label>
+    <label><input type="radio" name="scope" value="all"> ทุกแลบ</label>
+    <small style="color:var(--muted)">6 รูปต่อหน้า A4 พร้อมชื่อโครงสร้างใต้รูป · ในหน้าต่างพิมพ์เลือก “บันทึกเป็น PDF” ได้</small>
+    <div class="row"><button type="button" class="btn ghost" id="pmCancel">ยกเลิก</button><button class="btn">พิมพ์</button></div>
+  </form>
+</div>
+<div id="printArea"></div>
 
 <script>
   // ลิงก์ /exec ของ Apps Script (ใช้ตอนเปิดหน้านี้จากที่อื่น เช่น GitHub Pages)
@@ -284,6 +319,47 @@
     } catch (e) { toast('ลบไม่สำเร็จ: ' + (e.message || e)); }
   };
 
+  /* ---- print / PDF ---- */
+  $('#printBtn').onclick = () => $('#pm').classList.add('show');
+  $('#pmCancel').onclick = () => $('#pm').classList.remove('show');
+  $('#pmForm').onsubmit = async (e) => {
+    e.preventDefault();
+    const all = $('#pmForm').scope.value === 'all';
+    $('#pm').classList.remove('show');
+    const labs = all ? [...new Set(DATA.items.map(i => i.lab))] : [lab];
+    // รวมรูปทั้งหมดเรียงตามรายการ แล้วแบ่งหน้าละ 6 รูป
+    const shots = [];
+    DATA.items.filter(i => labs.includes(i.lab)).forEach(it =>
+      it.photos.filter(p => p.fileId || p.local).forEach((p, k) => shots.push({ it, p, k, n: it.photos.length })));
+    if (!shots.length) { toast('ยังไม่มีรูปให้พิมพ์'); return; }
+    const today = new Date().toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: 'numeric' });
+    const pages = [];
+    for (let i = 0; i < shots.length; i += 6) pages.push(shots.slice(i, i + 6));
+    $('#printArea').innerHTML = pages.map((pg, pi) =>
+      '<section class="pr-page"><div class="pr-head"><b>' + esc(DATA.title || 'Anatomy Lab Checklist') + '</b><span>' +
+      esc(labs.length > 1 ? 'ทุกแลบ' : labs[0]) + ' · ' + esc(today) + ' · หน้า ' + (pi + 1) + '/' + pages.length + '</span></div>' +
+      '<div class="pr-grid">' + pg.map(({ it, p, k, n }) =>
+        '<figure class="pr-cell" style="margin:0"><img src="' + esc(thumbUrl(p, 1600)) + '"' +
+        (p.fileId && !p.local ? ' data-alt="' + esc(thumbAlt(p, 1600)) + '"' : '') + ' alt="">' +
+        '<figcaption class="pr-label"><b>' + esc(it.name) + (n > 1 ? ' (' + (k + 1) + '/' + n + ')' : '') + '</b>' +
+        '<small>' + esc(it.lab + ' · ' + it.group) + '</small>' +
+        ((p.by || p.note) ? '<small>' + esc([p.by, p.note].filter(Boolean).join(' · ')) + '</small>' : '') +
+        '</figcaption></figure>').join('') + '</div></section>').join('');
+    toast('กำลังเตรียม ' + shots.length + ' รูป (' + pages.length + ' หน้า)…');
+    // รอให้รูปโหลดครบก่อนสั่งพิมพ์ (สูงสุด 30 วินาที)
+    const imgs = [...$('#printArea').querySelectorAll('img')];
+    await Promise.race([
+      Promise.all(imgs.map(im => new Promise(r => {
+        const done = () => (im.complete && im.naturalWidth) || (im.dataset.alt ? im.src === im.dataset.alt && im.complete : im.complete);
+        if (done()) return r();
+        im.addEventListener('load', r);
+        im.addEventListener('error', () => setTimeout(() => { if (!im.dataset.alt || im.src === im.dataset.alt) r(); }, 0));
+      }))),
+      new Promise(r => setTimeout(r, 30000)),
+    ]);
+    window.print();
+  };
+
   /* ---- filters ---- */
   $('#q').addEventListener('input', render);
   $('#tabs').addEventListener('click', (e) => {
@@ -291,8 +367,8 @@
     lab = t.dataset.lab; try { localStorage.setItem('lab', lab); } catch (err) {}
     render(); window.scrollTo(0, 0);
   });
-  document.querySelectorAll('.chip').forEach(c => c.onclick = () => {
-    document.querySelectorAll('.chip').forEach(x => x.classList.remove('on'));
+  document.querySelectorAll('.chip[data-f]').forEach(c => c.onclick = () => {
+    document.querySelectorAll('.chip[data-f]').forEach(x => x.classList.remove('on'));
     c.classList.add('on'); filter = c.dataset.f; render();
   });
 
