@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<title>Anatomy Quiz</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root { --bg:#f4f6f5; --card:#fff; --ink:#1d2b26; --muted:#66756f; --line:#e2e8e5; --brand:#0b7a4b; --soft:#e3f3ea; --bad:#c23b3b; --badsoft:#fbe7e7; }
+  * { box-sizing: border-box; min-width: 0; }
+  body { margin: 0; font-family: 'Sarabun', system-ui, sans-serif; background: var(--bg); color: var(--ink); font-size: 16px; }
+  header { background: var(--brand); color: #fff; padding: 16px; }
+  .wrap { max-width: 760px; margin: 0 auto; padding: 0 16px; }
+  header .wrap { padding: 0; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  h1 { margin: 0; font-size: 22px; flex: 1; }
+  header a { color: #fff; font-size: 14px; }
+  .panel { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin: 16px 0; display: grid; gap: 12px; }
+  label.f { display: grid; gap: 4px; font-size: 14px; color: var(--muted); }
+  select { font: inherit; font-size: 16px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--ink); }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .chk { display: flex; gap: 8px; align-items: center; font-size: 15px; }
+  .chk input { width: 20px; height: 20px; }
+  .btn { border: 0; background: var(--brand); color: #fff; padding: 12px 16px; border-radius: 10px; font: inherit; font-weight: 700; cursor: pointer; min-height: 46px; }
+  .btn.ghost { background: var(--soft); color: var(--brand); }
+  .btn:disabled { opacity: .5; }
+  .grow { flex: 1; }
+  .note { font-size: 14px; color: var(--muted); }
+  .stage { display: none; }
+  .stage.show { display: block; }
+  .bar { display: flex; justify-content: space-between; align-items: center; font-size: 14px; color: var(--muted); margin: 12px 0 8px; gap: 8px; }
+  .pic { background: #111; border-radius: 14px; overflow: hidden; aspect-ratio: 4 / 3; display: grid; place-items: center; cursor: pointer; position: relative; }
+  .pic img { width: 100%; height: 100%; object-fit: contain; display: block; }
+  .pic .tap { position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,.6); color: #fff; font-size: 13px; padding: 4px 12px; border-radius: 99px; }
+  .answer { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; margin-top: 10px; }
+  .answer b { font-size: 20px; display: block; }
+  .answer small { color: var(--muted); display: block; margin-top: 4px; }
+  .answer .hint { color: #3d8a68; font-size: 14px; margin-top: 6px; }
+  .choices { display: grid; gap: 8px; margin-top: 10px; }
+  .choice { text-align: left; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; font: inherit; font-size: 16px; cursor: pointer; color: var(--ink); min-height: 48px; }
+  .choice.right { background: var(--soft); border-color: var(--brand); color: var(--brand); font-weight: 700; }
+  .choice.wrong { background: var(--badsoft); border-color: var(--bad); color: var(--bad); }
+  .nav { display: flex; gap: 8px; margin-top: 12px; }
+  .nav .btn { flex: 1; }
+  .result { text-align: center; padding: 24px 0; }
+  .result .big { font-size: 48px; font-weight: 700; color: var(--brand); }
+  .miss { text-align: left; margin-top: 12px; display: grid; gap: 6px; font-size: 15px; }
+  .empty { text-align: center; color: var(--muted); padding: 32px 0; }
+  #keyForm input { font: inherit; font-size: 16px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; text-align: center; }
+</style>
+</head>
+<body>
+<header><div class="wrap"><h1>🎴 Anatomy Quiz</h1><a href="./" id="back">← กลับหน้าเช็คลิสต์</a></div></header>
+
+<main class="wrap">
+  <div id="setup">
+    <div class="panel" id="loading"><div class="empty">กำลังโหลดรูปจากเช็คลิสต์…</div></div>
+  </div>
+
+  <div class="stage" id="cardStage">
+    <div class="bar"><span id="cPos"></span><span id="cLab"></span></div>
+    <div class="pic" id="cPic"><img id="cImg" alt=""><span class="tap" id="cTap">แตะเพื่อดูเฉลย</span></div>
+    <div class="answer" id="cAns" hidden></div>
+    <div class="nav"><button class="btn ghost" id="cPrev">‹ ก่อนหน้า</button><button class="btn" id="cNext">ถัดไป ›</button></div>
+    <div class="nav"><button class="btn ghost" id="cEnd">จบ / ตั้งค่าใหม่</button></div>
+  </div>
+
+  <div class="stage" id="quizStage">
+    <div class="bar"><span id="qPos"></span><span id="qScore"></span></div>
+    <div class="pic" id="qPic"><img id="qImg" alt=""></div>
+    <div class="choices" id="qChoices"></div>
+    <div class="answer" id="qAns" hidden></div>
+    <div class="nav"><button class="btn" id="qNext" hidden>ข้อต่อไป ›</button></div>
+    <div class="nav"><button class="btn ghost" id="qEnd">จบ / ตั้งค่าใหม่</button></div>
+  </div>
+
+  <div class="stage" id="resultStage"><div class="panel result" id="result"></div></div>
+</main>
+
+<script>
+{
+  const API_URL = 'https://script.google.com/macros/s/AKfycbzHQ-U8JSaiJ_nYIcv7j8oU9VvbAsLHseCz3gQiuEdl1nxGt_IX_EytpaBgKm_o9R2p/exec';
+  // หน้าเว็บ (หัวข้อ) → prefix ของแลบ
+  const PAGES = [
+    { id: 'main', name: 'H&N / Thorax', test: l => !/^(Urinary|Abdomen|Abdomen 2|Histo):/.test(l) },
+    { id: 'urinary', name: 'Urinary', test: l => l.indexOf('Urinary:') === 0 },
+    { id: 'abdomen', name: 'Abdomen', test: l => l.indexOf('Abdomen:') === 0 },
+    { id: 'abdomen2', name: 'Abdomen 2', test: l => l.indexOf('Abdomen 2:') === 0 },
+    { id: 'histo', name: 'Histology', test: l => l.indexOf('Histo:') === 0 },
+  ];
+  const $ = s => document.querySelector(s);
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const imgUrl = (id, w) => 'https://lh3.googleusercontent.com/d/' + encodeURIComponent(id) + '=w' + w;
+  const altUrl = (id, w) => 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(id) + '&sz=w' + w;
+  const setImg = (el, id) => { el.dataset.alt = altUrl(id, 1600); el.src = imgUrl(id, 1600); };
+  document.addEventListener('error', e => { const im = e.target; if (im.tagName === 'IMG' && im.dataset.alt && im.src !== im.dataset.alt) im.src = im.dataset.alt; }, true);
+  const isDoc = p => /^(เอกสาร|Assignment|คลิป)/.test(p.by || '');   // รูปจากเอกสาร/คลิป มี label ติดในรูป
+  const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const store = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} } };
+
+  let KEY = '', ITEMS = [], deck = [], pos = 0, score = 0, missed = [], mode = 'card';
+  const m = location.hash.match(/[#&]k=([\w-]+)/);
+  KEY = m ? m[1] : (store.get('k') || '');
+  if (m) store.set('k', KEY);
+
+  async function load() {
+    $('#setup').innerHTML = '<div class="panel"><div class="empty">กำลังโหลดรูปจากเช็คลิสต์…</div></div>';
+    try {
+      const res = await fetch(API_URL + '?action=data&k=' + encodeURIComponent(KEY) + '&t=' + Date.now(), { credentials: 'omit' });
+      const j = await res.json();
+      if (!j.ok) throw new Error(j.error);
+      ITEMS = j.result.items;
+      setup();
+    } catch (e) {
+      if (String(e.message) === 'AUTH') return askKey(KEY ? 'รหัสไม่ถูกต้อง' : 'ใส่รหัสเข้าใช้');
+      $('#setup').innerHTML = '<div class="panel"><div class="empty">โหลดไม่สำเร็จ: ' + esc(e.message) + '</div></div>';
+    }
+  }
+
+  function askKey(msg) {
+    $('#setup').innerHTML = '<form class="panel" id="keyForm"><b>' + esc(msg) + '</b><input id="keyIn" placeholder="รหัสเข้าใช้" autocomplete="off"><button class="btn">เข้าใช้</button></form>';
+    $('#keyForm').onsubmit = e => { e.preventDefault(); KEY = $('#keyIn').value.trim(); store.set('k', KEY); load(); };
+  }
+
+  function photosOf(it, useDoc) { return it.photos.filter(p => p.fileId && (useDoc || !isDoc(p))); }
+
+  function setup() {
+    const saved = JSON.parse(store.get('quiz') || '{}');
+    const pageOpts = PAGES.map(p => '<option value="' + p.id + '">' + esc(p.name) + '</option>').join('');
+    $('#setup').innerHTML =
+      '<div class="panel">' +
+      '<label class="f">หัวข้อ<select id="sPage">' + pageOpts + '</select></label>' +
+      '<label class="f">แท็บ<select id="sLab"></select></label>' +
+      '<label class="chk"><input type="checkbox" id="sDoc"> รวมรูปจากเอกสาร/คลิป (มี label ในรูป เฉลยจะเห็นในรูป)</label>' +
+      '<div class="note" id="sCount"></div>' +
+      '<div class="row"><button class="btn grow" id="goCard">🎴 Flashcard</button><button class="btn grow" id="goQuiz">📝 แบบทดสอบ</button></div>' +
+      '<div class="note">รายการ/รูปอัปเดตอัตโนมัติจากเช็คลิสต์ · ใช้เฉพาะรายการที่มีรูป</div>' +
+      '</div>';
+    $('#sPage').value = saved.page || 'main';
+    $('#sDoc').checked = !!saved.doc;
+    const fillLabs = () => {
+      const pg = PAGES.find(p => p.id === $('#sPage').value);
+      const labs = [...new Set(ITEMS.map(i => i.lab).filter(pg.test))];
+      $('#sLab').innerHTML = '<option value="">ทุกแท็บ</option>' + labs.map(l => '<option>' + esc(l) + '</option>').join('');
+      if (labs.includes(saved.lab)) $('#sLab').value = saved.lab;
+      count();
+    };
+    const count = () => {
+      const pool = pick();
+      $('#sCount').textContent = 'มีรายการที่มีรูป ' + pool.length + ' รายการ';
+      $('#goCard').disabled = $('#goQuiz').disabled = pool.length < (1);
+      if (pool.length < 4) $('#goQuiz').disabled = true;
+      store.set('quiz', JSON.stringify({ page: $('#sPage').value, lab: $('#sLab').value, doc: $('#sDoc').checked }));
+    };
+    $('#sPage').onchange = () => { saved.lab = ''; fillLabs(); };
+    $('#sLab').onchange = count; $('#sDoc').onchange = count;
+    $('#goCard').onclick = () => start('card');
+    $('#goQuiz').onclick = () => start('quiz');
+    fillLabs();
+  }
+
+  function pick() {
+    const pg = PAGES.find(p => p.id === $('#sPage').value), lab = $('#sLab').value, useDoc = $('#sDoc').checked;
+    return ITEMS.filter(i => pg.test(i.lab) && (!lab || i.lab === lab) && photosOf(i, useDoc).length)
+      .map(i => ({ it: i, photos: photosOf(i, useDoc) }));
+  }
+
+  function show(id) {
+    ['#setup', '#cardStage', '#quizStage', '#resultStage'].forEach(s => { const el = $(s); el.classList.toggle('show', s === id); if (s === '#setup') el.style.display = s === id ? '' : 'none'; });
+    window.scrollTo(0, 0);
+  }
+
+  function start(m) {
+    mode = m; const pool = pick();
+    deck = shuffle(pool.map(x => ({ ...x, photo: x.photos[Math.floor(Math.random() * x.photos.length)] })));
+    pos = 0; score = 0; missed = [];
+    if (m === 'card') { show('#cardStage'); card(); } else { show('#quizStage'); quiz(pool); }
+  }
+
+  const labName = l => l.replace(/^(Urinary|Abdomen 2|Abdomen|Histo):\s*/, '');
+  const ansHtml = it => '<b>' + esc(it.name) + '</b><small>' + esc(labName(it.lab) + ' · ' + it.group) + '</small>' +
+    (it.hint ? '<div class="hint">' + esc(it.hint.replace(/\s*·?\s*📄.*$/, '')) + '</div>' : '');
+
+  // ---- Flashcard ----
+  function card() {
+    const d = deck[pos];
+    $('#cPos').textContent = 'การ์ด ' + (pos + 1) + ' / ' + deck.length;
+    $('#cLab').textContent = labName(d.it.lab);
+    setImg($('#cImg'), d.photo.fileId);
+    $('#cAns').hidden = true; $('#cTap').hidden = false;
+    $('#cAns').innerHTML = ansHtml(d.it);
+    $('#cPrev').disabled = pos === 0;
+    $('#cNext').textContent = pos === deck.length - 1 ? 'จบ ✓' : 'ถัดไป ›';
+  }
+  $('#cPic').onclick = () => { $('#cAns').hidden = !$('#cAns').hidden; $('#cTap').hidden = !$('#cAns').hidden; };
+  $('#cPrev').onclick = () => { if (pos > 0) { pos--; card(); } };
+  $('#cNext').onclick = () => { if (pos < deck.length - 1) { pos++; card(); } else { show('#setup'); } };
+  $('#cEnd').onclick = () => show('#setup');
+
+  // ---- Quiz ----
+  let qPool = [];
+  function quiz(pool) { qPool = pool; ask(); }
+  function ask() {
+    const d = deck[pos];
+    $('#qPos').textContent = 'ข้อ ' + (pos + 1) + ' / ' + deck.length;
+    $('#qScore').textContent = 'ถูก ' + score;
+    setImg($('#qImg'), d.photo.fileId);
+    // ตัวลวง: เลือกจากแท็บเดียวกันก่อน ชื่อไม่ซ้ำ
+    const names = new Set([d.it.name]);
+    const same = shuffle(qPool.filter(x => x.it.lab === d.it.lab && !names.has(x.it.name)));
+    const other = shuffle(qPool.filter(x => x.it.lab !== d.it.lab));
+    const opts = [d.it];
+    for (const x of [...same, ...other]) { if (opts.length >= 4) break; if (!names.has(x.it.name)) { names.add(x.it.name); opts.push(x.it); } }
+    $('#qChoices').innerHTML = shuffle(opts).map(o => '<button class="choice" data-id="' + esc(o.id) + '">' + esc(o.name) + '</button>').join('');
+    $('#qAns').hidden = true; $('#qNext').hidden = true;
+  }
+  $('#qChoices').onclick = e => {
+    const b = e.target.closest('.choice'); if (!b || !$('#qNext').hidden) return;
+    const d = deck[pos], ok = b.dataset.id === d.it.id;
+    if (ok) score++; else missed.push(d.it);
+    document.querySelectorAll('.choice').forEach(c => { if (c.dataset.id === d.it.id) c.classList.add('right'); else if (c === b) c.classList.add('wrong'); });
+    $('#qAns').innerHTML = (ok ? '✅ ถูกต้อง' : '❌ ยังไม่ถูก') + '<div style="margin-top:6px">' + ansHtml(d.it) + '</div>';
+    $('#qAns').hidden = false; $('#qNext').hidden = false;
+    $('#qNext').textContent = pos === deck.length - 1 ? 'ดูผลคะแนน' : 'ข้อต่อไป ›';
+    $('#qScore').textContent = 'ถูก ' + score;
+  };
+  $('#qNext').onclick = () => { if (pos < deck.length - 1) { pos++; ask(); } else result(); };
+  $('#qEnd').onclick = () => (score + missed.length > 0 ? result() : show('#setup'));
+
+  function result() {
+    const n = missed.length + score;
+    $('#result').innerHTML = '<div class="big">' + score + ' / ' + n + '</div><div>' + (n ? Math.round(score / n * 100) : 0) + '%</div>' +
+      (missed.length ? '<div class="miss"><b>ข้อที่ผิด</b>' + missed.map(it => '<div>• ' + esc(it.name) + ' <span class="note">(' + esc(labName(it.lab)) + ')</span></div>').join('') + '</div>' : '<p>เก่งมาก ถูกทุกข้อ 🎉</p>') +
+      '<div class="row" style="margin-top:16px"><button class="btn grow" id="again">ทำอีกรอบ</button><button class="btn ghost grow" id="toSetup">ตั้งค่าใหม่</button></div>';
+    show('#resultStage');
+    $('#again').onclick = () => start('quiz');
+    $('#toSetup').onclick = () => show('#setup');
+  }
+
+  load();
+}
+</script>
+</body>
+</html>
